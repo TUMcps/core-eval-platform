@@ -24,6 +24,26 @@ def _base_url(host: str, port: int | None) -> str:
     return f"http://{host}:{port}" if port else f"http://{host}"
 
 
+def _auth_headers(base_url: str) -> dict:
+    """
+    The Authorization header for a request to `base_url`, or none.
+
+    The token (settings.WORKER_TOKEN) belongs to the platform's own worker. It is not sent to
+    a worker address a user entered on their account page, or the token would leak to a
+    server we do not control.
+    """
+    token = getattr(settings, "WORKER_TOKEN", "")
+    if not token:
+        return {}
+    platform_worker = _base_url(
+        getattr(settings, "REMOTE_DOCKER_WORKER_URL", "localhost"),
+        getattr(settings, "REMOTE_DOCKER_WORKER_PORT", 9001),
+    )
+    if base_url.rstrip("/") != platform_worker:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
+
+
 def _json_request(base_url: str, path: str, payload: dict | None = None, *, timeout: int = 30) -> dict:
     """
     Sends a JSON HTTP request (POST if payload exists, otherwise GET) to the remote worker service.
@@ -42,7 +62,8 @@ def _json_request(base_url: str, path: str, payload: dict | None = None, *, time
     """
     data = json.dumps(payload or {}).encode("utf-8") if payload is not None else None
     url = f"{base_url.rstrip('/')}{path}"
-    req = Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST" if payload is not None else "GET")
+    headers = {"Content-Type": "application/json", **_auth_headers(base_url)}
+    req = Request(url, data=data, headers=headers, method="POST" if payload is not None else "GET")
     try:
         with urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8") or "{}")

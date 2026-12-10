@@ -12,8 +12,10 @@ Important shared variables:
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string |
-| `SECRET_KEY` | Django signing secret; replace the development default |
-| `DEBUG` / `ALLOWED_HOSTS` | Django exposure controls |
+| `SECRET_KEY` | Django signing secret. With `DEBUG` off the site refuses to start with the development default |
+| `DEBUG` / `ALLOWED_HOSTS` | Django exposure controls. With `DEBUG` off, `ALLOWED_HOSTS` must list the site's host names (`*` is refused) |
+| `CSRF_TRUSTED_ORIGINS` | Origins the site is served under, e.g. `https://comp.example.org`. The development tunnel origins (Cloudflare, ngrok) are only trusted with `DEBUG=True` |
+| `WORKER_TOKEN` | Shared secret between the site and its remote Docker worker; set the same value on both, a different one per site |
 | `ACTIVE_COMPETITION` | Registered plugin selected for this deployment |
 | `EXECUTION_BACKEND` | Initial backend seeded into runtime settings |
 | `MAX_PARALLEL_NODES` | Maximum tracked workers provisioned concurrently |

@@ -40,6 +40,23 @@ SECRET_KEY = config("SECRET_KEY", default="dev-insecure-change-me")
 DEBUG = config("DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="*", cast=Csv())
 
+# Fail closed: a production start (DEBUG off) must not silently run with the insecure
+# development defaults above. Set SECRET_KEY and ALLOWED_HOSTS in the environment, or
+# DEBUG=True for local development.
+if not DEBUG:
+    from django.core.exceptions import ImproperlyConfigured
+
+    if SECRET_KEY.startswith("dev-insecure"):
+        raise ImproperlyConfigured(
+            "SECRET_KEY is not set (or is a development value) while DEBUG is off. "
+            "Set a long random SECRET_KEY, e.g. `openssl rand -hex 32`, or run with DEBUG=True for development."
+        )
+    if "*" in ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            "ALLOWED_HOSTS is not set (or contains '*') while DEBUG is off. "
+            "Set ALLOWED_HOSTS to the host names the site is served under."
+        )
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -112,6 +129,11 @@ ROOT_URL = config("ROOT_URL", default="http://localhost:8000")
 # Remote Docker worker service (used by the website when EXECUTION_BACKEND=remote_docker).
 REMOTE_DOCKER_WORKER_URL = config("REMOTE_DOCKER_WORKER_URL", default="http://localhost")
 REMOTE_DOCKER_WORKER_PORT = config("REMOTE_DOCKER_WORKER_PORT", default=9001, cast=int)
+#: Shared secret between this site and its worker service (`manage.py worker_service`). The
+#: worker refuses requests without it, because the service starts containers on its host. Use
+#: a different value per site, e.g. `openssl rand -hex 32`. It is only sent to the platform's
+#: own worker (REMOTE_DOCKER_WORKER_URL), never to a worker address a user entered.
+WORKER_TOKEN = config("WORKER_TOKEN", default="")
 
 # Bytes of a running step's node log tailed into the DB each tick (and sent to the
 # detail page). Bounded so a progress-bar-spamming generator can't bloat the row or
@@ -138,11 +160,16 @@ RESULTS_PUSH_REPO = config("RESULTS_PUSH_REPO", default="")
 RESULTS_DEPLOY_KEY = config("RESULTS_DEPLOY_KEY", default="")
 
 # The local dev origin (frontend proxies to the backend, so the browser's Origin is
-# the Vite host) plus public dev tunnels (Cloudflare/ngrok) for remote demos.
+# the Vite host) plus public dev tunnels (Cloudflare/ngrok) for remote demos. These
+# defaults only apply with DEBUG=True: the tunnel domains are open to anyone, so a
+# production site must list its own origins in CSRF_TRUSTED_ORIGINS.
+_DEV_CSRF_ORIGINS = (
+    "http://localhost:5174,http://localhost:5173,http://127.0.0.1:5173,"
+    "https://*.trycloudflare.com,https://*.ngrok-free.app,https://*.ngrok.io"
+)
 CSRF_TRUSTED_ORIGINS = config(
     "CSRF_TRUSTED_ORIGINS",
-    default="http://localhost:5174,http://localhost:5173,http://127.0.0.1:5173,"
-            "https://*.trycloudflare.com,https://*.ngrok-free.app,https://*.ngrok.io",
+    default=_DEV_CSRF_ORIGINS if DEBUG else "",
     cast=Csv(),
 )
 
