@@ -107,3 +107,19 @@ At minimum:
   wrote the expected path before shutdown.
 - Workers leak: verify the scheduler is running, deployment identity is stable, and the
   compute backend can list and terminate its own workers.
+
+## Dependency audit
+
+`.github/workflows/audit.yml` runs `pip-audit` (Python) and `npm audit` (frontend) every
+Monday, whenever `pyproject.toml` or a lockfile changes, and on demand. The production
+dependencies must stay clean; the development tools are reported only. Dependabot opens
+update pull requests weekly (`.github/dependabot.yml`). Locally:
+
+```bash
+pip install pip-audit && pip-audit --skip-editable     # in the environment of the project
+cd frontend && npm audit --omit=dev                    # production dependencies
+```
+
+The site repositories run the same audit for their own libraries and the pinned `core`; bump
+the `core` submodule there after every security fix here. Django and Django REST framework
+stay on a supported release (`pyproject.toml`).
