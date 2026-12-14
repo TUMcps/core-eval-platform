@@ -104,7 +104,10 @@ def update_profile(request):
         request.user.email = email
         fields.append("email")
         
-    # Allow users to configure their personal remote Docker worker service URL
+    # The worker address decides where submissions run and where the platform sends its
+    # worker token, so only admins may change it.
+    if ("worker_service_url" in request.data or "worker_service_port" in request.data) and not request.user.is_admin:
+        return Response({"detail": "only admins can change the worker service"}, status=403)
     if "worker_service_url" in request.data:
         request.user.worker_service_url = (request.data.get("worker_service_url") or "").strip() or None
         fields.append("worker_service_url")

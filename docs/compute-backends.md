@@ -49,14 +49,15 @@ The service starts containers on the worker machine, so it only runs with a `WOR
 unless it carries `Authorization: Bearer <token>`. Set the same `WORKER_TOKEN` in the
 environment of the website that uses this worker. Use a different token for each site. The
 website sends the token only to its own worker (`REMOTE_DOCKER_WORKER_URL`), never to a
-worker address a user entered on their Account page. For a local development machine
+other worker address (see below). For a local development machine
 only, `--no-auth` starts the service without a token.
 
-The website uses `REMOTE_DOCKER_WORKER_URL` and `REMOTE_DOCKER_WORKER_PORT`. A user may
-configure a personal worker service URL and port from the Account page; those values
-override the deployment defaults for that user's submissions. A personal worker is not
-given the platform's token, so it has to run on its own terms (`--no-auth` on a trusted
-network, or its own token).
+The website uses `REMOTE_DOCKER_WORKER_URL` and `REMOTE_DOCKER_WORKER_PORT`. An admin may
+set a different worker service URL and port on their Account page; those values override the
+deployment defaults for that admin's submissions. Other roles cannot change them (the API
+answers `403`), and an address stored on a non-admin account is ignored. A worker other than
+the platform's own is not given the platform's token, so it has to run on its own terms
+(`--no-auth` on a trusted network, or its own token).
 
 The service exposes health, node listing, provisioning, termination, and reap operations.
 The token is the only authentication, and the service has no TLS. Bind it to a trusted

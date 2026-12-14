@@ -91,8 +91,11 @@ class RemoteDockerBackend(BaseDockerBackend):
         """
         Retrieves the worker service URL for a specific user, falling back to Django settings.
         """
-        host = getattr(user, "worker_service_url", "") or getattr(settings, "REMOTE_DOCKER_WORKER_URL", "localhost")
-        port = getattr(user, "worker_service_port", None) or getattr(settings, "REMOTE_DOCKER_WORKER_PORT", 9001)
+        # Only an admin's own address counts. Older accounts may still hold an address that
+        # a user entered before it became admin-only; it is ignored.
+        override = user if getattr(user, "is_admin", False) else None
+        host = getattr(override, "worker_service_url", "") or getattr(settings, "REMOTE_DOCKER_WORKER_URL", "localhost")
+        port = getattr(override, "worker_service_port", None) or getattr(settings, "REMOTE_DOCKER_WORKER_PORT", 9001)
         return _base_url(host, port)
 
     def _all_service_urls(self) -> list[str]:
@@ -103,7 +106,7 @@ class RemoteDockerBackend(BaseDockerBackend):
         from comp_eval_platform.core.models import Node, User
 
         urls = {self.worker_service_url_for_user(None)}
-        for user in User.objects.exclude(worker_service_url__isnull=True).exclude(worker_service_url=""):
+        for user in User.objects.filter(role="admin").exclude(worker_service_url__isnull=True).exclude(worker_service_url=""):
             urls.add(self.worker_service_url_for_user(user))
         for node_url in Node.objects.exclude(worker_service_url__isnull=True).exclude(worker_service_url="").values_list("worker_service_url", flat=True):
             urls.add(node_url)
