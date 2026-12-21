@@ -39,6 +39,9 @@ SCHEDULER_AUTOSTART = config("SCHEDULER_AUTOSTART", default=False, cast=bool)
 SECRET_KEY = config("SECRET_KEY", default="dev-insecure-change-me")
 DEBUG = config("DEBUG", default=False, cast=bool)
 ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="*", cast=Csv())
+# How long a one-time password link (manage.py reset_user_passwords) works, in seconds.
+# The links are sent by hand, so they get two weeks.
+PASSWORD_RESET_TIMEOUT = config("PASSWORD_RESET_TIMEOUT", default=14 * 24 * 3600, cast=int)
 
 # Fail closed: a production start (DEBUG off) must not silently run with the insecure
 # development defaults above. Set SECRET_KEY and ALLOWED_HOSTS in the environment, or

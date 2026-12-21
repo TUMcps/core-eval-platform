@@ -18,6 +18,7 @@ urlpatterns = [
     path("api/auth/signup/", auth_views.signup),
     path("api/auth/login/", auth_views.login_view),
     path("api/auth/logout/", auth_views.logout_view),
+    path("api/auth/password-reset/confirm/", auth_views.password_reset_confirm),
     path("api/auth/me/", auth_views.me),
     path("api/auth/profile/", auth_views.update_profile),
     path("api/settings/", auth_views.settings_view),
