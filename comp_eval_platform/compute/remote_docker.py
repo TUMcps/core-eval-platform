@@ -24,6 +24,26 @@ def _base_url(host: str, port: int | None) -> str:
     return f"http://{host}:{port}" if port else f"http://{host}"
 
 
+def _auth_headers(base_url: str) -> dict:
+    """
+    The Authorization header for a request to `base_url`, or none.
+
+    The token (settings.WORKER_TOKEN) belongs to the platform's own worker. It is not sent to
+    a worker address a user entered on their account page, or the token would leak to a
+    server we do not control.
+    """
+    token = getattr(settings, "WORKER_TOKEN", "")
+    if not token:
+        return {}
+    platform_worker = _base_url(
+        getattr(settings, "REMOTE_DOCKER_WORKER_URL", "localhost"),
+        getattr(settings, "REMOTE_DOCKER_WORKER_PORT", 9001),
+    )
+    if base_url.rstrip("/") != platform_worker:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
+
+
 def _json_request(base_url: str, path: str, payload: dict | None = None, *, timeout: int = 30) -> dict:
     """
     Sends a JSON HTTP request (POST if payload exists, otherwise GET) to the remote worker service.
@@ -42,7 +62,8 @@ def _json_request(base_url: str, path: str, payload: dict | None = None, *, time
     """
     data = json.dumps(payload or {}).encode("utf-8") if payload is not None else None
     url = f"{base_url.rstrip('/')}{path}"
-    req = Request(url, data=data, headers={"Content-Type": "application/json"}, method="POST" if payload is not None else "GET")
+    headers = {"Content-Type": "application/json", **_auth_headers(base_url)}
+    req = Request(url, data=data, headers=headers, method="POST" if payload is not None else "GET")
     try:
         with urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8") or "{}")
@@ -70,8 +91,11 @@ class RemoteDockerBackend(BaseDockerBackend):
         """
         Retrieves the worker service URL for a specific user, falling back to Django settings.
         """
-        host = getattr(user, "worker_service_url", "") or getattr(settings, "REMOTE_DOCKER_WORKER_URL", "localhost")
-        port = getattr(user, "worker_service_port", None) or getattr(settings, "REMOTE_DOCKER_WORKER_PORT", 9001)
+        # Only an admin's own address counts. Older accounts may still hold an address that
+        # a user entered before it became admin-only; it is ignored.
+        override = user if getattr(user, "is_admin", False) else None
+        host = getattr(override, "worker_service_url", "") or getattr(settings, "REMOTE_DOCKER_WORKER_URL", "localhost")
+        port = getattr(override, "worker_service_port", None) or getattr(settings, "REMOTE_DOCKER_WORKER_PORT", 9001)
         return _base_url(host, port)
 
     def _all_service_urls(self) -> list[str]:
@@ -82,7 +106,7 @@ class RemoteDockerBackend(BaseDockerBackend):
         from comp_eval_platform.core.models import Node, User
 
         urls = {self.worker_service_url_for_user(None)}
-        for user in User.objects.exclude(worker_service_url__isnull=True).exclude(worker_service_url=""):
+        for user in User.objects.filter(role="admin").exclude(worker_service_url__isnull=True).exclude(worker_service_url=""):
             urls.add(self.worker_service_url_for_user(user))
         for node_url in Node.objects.exclude(worker_service_url__isnull=True).exclude(worker_service_url="").values_list("worker_service_url", flat=True):
             urls.add(node_url)

@@ -23,6 +23,7 @@ import BenchmarkDetailsPage from './pages/BenchmarkDetailsPage';
 import BenchmarkInfoPage from './pages/BenchmarkInfoPage';
 import ScoreboardPage from './pages/ScoreboardPage';
 import AccountPage from './pages/AccountPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import AdminPage from './pages/AdminPage';
 import AdminSettingsPage from './pages/AdminSettingsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
@@ -64,6 +65,7 @@ export default function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/signup" element={<SignupPage />} />
+                <Route path="/reset-password/:uid/:token" element={<ResetPasswordPage />} />
 
                 <Route path="/toolkit" element={p(<ToolkitSubmissionsPage />)} />
                 <Route path="/toolkit/info" element={p(<ToolkitInfoPage />)} />

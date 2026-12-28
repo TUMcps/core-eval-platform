@@ -12,8 +12,11 @@ Important shared variables:
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string |
-| `SECRET_KEY` | Django signing secret; replace the development default |
-| `DEBUG` / `ALLOWED_HOSTS` | Django exposure controls |
+| `SECRET_KEY` | Django signing secret. With `DEBUG` off the site refuses to start with the development default |
+| `DEBUG` / `ALLOWED_HOSTS` | Django exposure controls. With `DEBUG` off, `ALLOWED_HOSTS` must list the site's host names (`*` is refused) |
+| `CSRF_TRUSTED_ORIGINS` | Origins the site is served under, e.g. `https://comp.example.org`. The development tunnel origins (Cloudflare, ngrok) are only trusted with `DEBUG=True` |
+| `WORKER_TOKEN` | Shared secret between the site and its remote Docker worker; set the same value on both, a different one per site |
+| `PASSWORD_RESET_TIMEOUT` | Seconds a one-time password link works (default two weeks) |
 | `ACTIVE_COMPETITION` | Registered plugin selected for this deployment |
 | `EXECUTION_BACKEND` | Initial backend seeded into runtime settings |
 | `MAX_PARALLEL_NODES` | Maximum tracked workers provisioned concurrently |
@@ -79,6 +82,29 @@ Do not put database dumps, private keys, `.env` files, or access tokens in the r
 Test restore procedures in an isolated environment and document them in a private
 deployment runbook when they contain infrastructure names or access details.
 
+## Resetting all passwords
+
+When the user table may have leaked (after a break-in, or when moving a restored database to a
+new server), no old password should work on the new site. Set the final `SECRET_KEY`, start
+the backend, and before the site goes online run, inside the backend container:
+
+```bash
+python deploy/manage.py reset_user_passwords                                  # only reports the numbers
+python deploy/manage.py reset_user_passwords --yes \
+    --base-url https://comp.example.org --links-file /tmp/password-links.csv
+```
+
+The second command makes every password unusable, deletes every session, and writes one
+row per user (`email,enabled,link`) to a new file with mode 600. It never overwrites a file.
+Each link opens a page where its owner chooses a new password. A link works once, and
+for `PASSWORD_RESET_TIMEOUT` seconds. Send each link only to its own address, then delete
+the file. Make the links after the final `SECRET_KEY` is set: a key change makes them
+invalid, and running the command again makes the old links invalid.
+
+The platform sends no e-mail itself and has no "forgot password" page. A user who loses the
+link gets a new one from an administrator (run the command again, or set the password in the
+Django admin).
+
 ## Verification after a deployment
 
 At minimum:
@@ -105,3 +131,19 @@ At minimum:
   wrote the expected path before shutdown.
 - Workers leak: verify the scheduler is running, deployment identity is stable, and the
   compute backend can list and terminate its own workers.
+
+## Dependency audit
+
+`.github/workflows/audit.yml` runs `pip-audit` (Python) and `npm audit` (frontend) every
+Monday, whenever `pyproject.toml` or a lockfile changes, and on demand. The production
+dependencies must stay clean; the development tools are reported only. Dependabot opens
+update pull requests weekly (`.github/dependabot.yml`). Locally:
+
+```bash
+pip install pip-audit && pip-audit --skip-editable     # in the environment of the project
+cd frontend && npm audit --omit=dev                    # production dependencies
+```
+
+The site repositories run the same audit for their own libraries and the pinned `core`; bump
+the `core` submodule there after every security fix here. Django and Django REST framework
+stay on a supported release (`pyproject.toml`).

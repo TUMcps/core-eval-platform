@@ -41,17 +41,28 @@ From an ARCH or VNN deployment checkout on the worker machine, start the remote 
 service with:
 
 ```bash
-python deploy/manage.py worker_service --host 0.0.0.0 --port 9001
+WORKER_TOKEN=<secret> python deploy/manage.py worker_service --host 0.0.0.0 --port 9001
 ```
 
-The website uses `REMOTE_DOCKER_WORKER_URL` and `REMOTE_DOCKER_WORKER_PORT`. A user may
-configure a personal worker service URL and port from the Account page; those values
-override the deployment defaults for that user's submissions.
+The service starts containers on the worker machine, so it only runs with a `WORKER_TOKEN`
+(for example `openssl rand -hex 32`) and answers every request except `/health` with `401`
+unless it carries `Authorization: Bearer <token>`. Set the same `WORKER_TOKEN` in the
+environment of the website that uses this worker. Use a different token for each site. The
+website sends the token only to its own worker (`REMOTE_DOCKER_WORKER_URL`), never to a
+other worker address (see below). For a local development machine
+only, `--no-auth` starts the service without a token.
+
+The website uses `REMOTE_DOCKER_WORKER_URL` and `REMOTE_DOCKER_WORKER_PORT`. An admin may
+set a different worker service URL and port on their Account page; those values override the
+deployment defaults for that admin's submissions. Other roles cannot change them (the API
+answers `403`), and an address stored on a non-admin account is ignored. A worker other than
+the platform's own is not given the platform's token, so it has to run on its own terms
+(`--no-auth` on a trusted network, or its own token).
 
 The service exposes health, node listing, provisioning, termination, and reap operations.
-It does not provide authentication or TLS itself. Bind it to a trusted network, firewall
-it to the orchestrator, or place it behind an authenticated transport. Do not expose it
-directly to the public internet.
+The token is the only authentication, and the service has no TLS. Bind it to a trusted
+network, firewall it to the orchestrator, or place it behind an authenticated transport
+such as an SSH tunnel. Do not expose it directly to the public internet.
 
 The orchestrator must be able to reach the service, the orchestrator must be able to SSH
 to the returned worker address, and the worker must be able to reach `ROOT_URL`.

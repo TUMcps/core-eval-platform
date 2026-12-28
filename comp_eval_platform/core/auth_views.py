@@ -7,6 +7,8 @@ admin enables them, unless the ``auto_enable_users`` setting enables them on sig
 from dataclasses import asdict
 
 from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework.decorators import api_view, permission_classes
@@ -14,6 +16,10 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from .models import Role, User
+from .password_links import user_from_link
+
+#: Shortest password accepted when a user chooses a new one from a reset link.
+MIN_PASSWORD_LENGTH = 8
 
 
 def _user_data(u):
@@ -70,6 +76,29 @@ def login_view(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
+def password_reset_confirm(request):
+    """Set a new password from a one-time link (see ``reset_user_passwords``).
+
+    Every bad link gives the same answer, so the endpoint does not say which part was wrong.
+    The link stays valid after a rejected password, and stops working once a password is set.
+    """
+    user = user_from_link(request.data.get("uid"), request.data.get("token"))
+    if user is None:
+        return Response({"detail": "this link is invalid or has expired"}, status=400)
+    password = request.data.get("password")
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+        return Response({"detail": f"the password must have at least {MIN_PASSWORD_LENGTH} characters"}, status=400)
+    try:
+        validate_password(password, user)
+    except ValidationError as exc:
+        return Response({"detail": " ".join(exc.messages)}, status=400)
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    return Response(status=204)
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
 def logout_view(request):
     logout(request)
     return Response(status=204)
@@ -104,7 +133,10 @@ def update_profile(request):
         request.user.email = email
         fields.append("email")
         
-    # Allow users to configure their personal remote Docker worker service URL
+    # The worker address decides where submissions run and where the platform sends its
+    # worker token, so only admins may change it.
+    if ("worker_service_url" in request.data or "worker_service_port" in request.data) and not request.user.is_admin:
+        return Response({"detail": "only admins can change the worker service"}, status=403)
     if "worker_service_url" in request.data:
         request.user.worker_service_url = (request.data.get("worker_service_url") or "").strip() or None
         fields.append("worker_service_url")

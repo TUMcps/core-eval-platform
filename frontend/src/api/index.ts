@@ -144,6 +144,7 @@ export const authApi = {
   login: (email: string, password: string) => apiClient.post<User>('/api/auth/login/', { email, password }).then((r) => r.data),
   signup: (name: string, email: string, password: string) => apiClient.post<User>('/api/auth/signup/', { name, email, password }).then((r) => r.data),
   logout: () => apiClient.post('/api/auth/logout/'),
+  confirmPasswordReset: (uid: string, token: string, password: string) => apiClient.post('/api/auth/password-reset/confirm/', { uid, token, password }),
   updateProfile: (data: { name?: string; email?: string; worker_service_url?: string; worker_service_port?: number | null }) => apiClient.patch<User>('/api/auth/profile/', data).then((r) => r.data),
 };
 

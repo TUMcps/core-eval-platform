@@ -1,0 +1,69 @@
+name: Dependency audit
+
+# Known-vulnerability check for the libraries this project ships. Runs every Monday, when
+# a lockfile or pyproject.toml changes, and on demand. A failure means: update the library.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  pull_request:
+    paths:
+      - pyproject.toml
+      - frontend/package.json
+      - frontend/package-lock.json
+      - .github/workflows/audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      # setuptools comes with Python 3.11 in an old version that has known issues. It is only a
+      # build tool here, but the audit lists everything installed, so bring it up to date.
+      - name: Install the production dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools
+          python -m pip install -e . pip-audit
+
+      - name: Audit
+        run: pip-audit --skip-editable
+
+  frontend:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      # What goes into the production build: must stay clean.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=low
+
+      # Build and test tools (Vite, Vitest, ESLint) run on developer machines and in CI only,
+      # but the Vite dev server has been exploited when exposed. Reported, not blocking.
+      - name: Audit development dependencies (informational)
+        continue-on-error: true
+        run: npm audit

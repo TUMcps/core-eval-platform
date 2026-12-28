@@ -70,6 +70,7 @@ export default function AccountPage() {
         {/* Added the Worker Service UI section. 
             This provides the form fields for the user to input their remote Docker configuration, 
             and a save button to persist these settings to the backend. */}
+        {user?.is_admin && (<>
         <Box sx={{ mb: 2 }}>
           <Typography variant="subtitle2" color="text.secondary" gutterBottom>Worker service</Typography>
           <Stack spacing={1.5}>
@@ -81,8 +82,8 @@ export default function AccountPage() {
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Leave blank to use the deployment default worker service.</Typography>
         </Box>
-        
         <Divider sx={{ my: 2 }} />
+        </>)}
         <Box sx={{ mb: 2 }}>
           <Typography variant="subtitle2" color="text.secondary">Role</Typography>
           <Box sx={{ mt: 0.5 }}><Chip label={user?.role || '—'} color={user?.is_admin ? 'primary' : 'default'} /></Box>

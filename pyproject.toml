@@ -13,8 +13,8 @@ authors = [{ name = "Tobias Ladner" }]
 
 dependencies = [
     # Django core
-    "Django>=4.2,<5.0",
-    "djangorestframework>=3.14",
+    "Django>=5.2,<5.3",
+    "djangorestframework>=3.18.2",
     "django-cors-headers>=4.0",
     # Database
     "psycopg2-binary>=2.9",

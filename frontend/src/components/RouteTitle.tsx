@@ -26,7 +26,8 @@ export default function RouteTitle() {
 
   useEffect(() => {
     if (SELF_TITLED.some((p) => pathname.startsWith(p))) return;
-    const sub = pathname in EXACT_TITLES ? EXACT_TITLES[pathname] : 'Page Not Found';
+    const sub = pathname.startsWith('/reset-password/') ? 'Reset Password'
+      : pathname in EXACT_TITLES ? EXACT_TITLES[pathname] : 'Page Not Found';
     document.title = sub ? `${brand} - ${sub}` : brand;
   }, [pathname, brand]);
 
