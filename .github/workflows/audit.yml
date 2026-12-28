@@ -31,9 +31,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      # setuptools comes with Python 3.11 in an old version that has known issues. It is only a
+      # build tool here, but the audit lists everything installed, so bring it up to date.
       - name: Install the production dependencies
         run: |
-          python -m pip install --upgrade pip
+          python -m pip install --upgrade pip setuptools
           python -m pip install -e . pip-audit
 
       - name: Audit
